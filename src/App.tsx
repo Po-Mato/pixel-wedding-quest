@@ -725,7 +725,7 @@ export function App() {
         screenMode === 'world'
           ? 'pt-1.5 sm:pt-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:pb-3 px-1.5 sm:px-3'
           : screenMode === 'parents'
-          ? 'pt-3 sm:pt-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] print:p-0 px-2.5 sm:px-4'
+          ? 'pt-3 sm:pt-6 pb-[calc(8.5rem+env(safe-area-inset-bottom))] print:p-0 px-2.5 sm:px-4'
           : screenMode === 'classic'
           ? 'pt-3 sm:pt-6 pb-[calc(4.75rem+env(safe-area-inset-bottom))] print:p-0 px-2.5 sm:px-4'
           : 'pt-3 sm:pt-6 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6 px-2.5 sm:px-4'
@@ -973,11 +973,17 @@ export function App() {
 
         {/* Footer Share, Phase Preview Switcher & Couple Mark (Hidden on initial 4-button entry screen) */}
         {screenMode !== 'title' && (
-        <footer className="pixel-card p-3.5 bg-[#fffdf9] space-y-2.5 text-xs font-sans print:hidden">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
+        <footer
+          className={`pixel-card bg-[#fffdf9] space-y-2.5 font-sans print:hidden ${
+            screenMode === 'parents' ? 'p-4 text-sm sm:text-base' : 'p-3.5 text-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2.5 flex-wrap">
             <div
               onClick={handleSecretFooterTap}
-              className="text-xs text-[#6e5d53] select-none cursor-default"
+              className={`${
+                screenMode === 'parents' ? 'text-sm sm:text-base' : 'text-xs'
+              } text-[#6e5d53] select-none cursor-default`}
             >
               <strong className="text-[#3b2f2f]">
                 {defaultGuestSide === 'bride' ? config.bride.fullName : config.groom.fullName}
@@ -992,16 +998,16 @@ export function App() {
             </div>
 
             {screenMode === 'parents' ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <button
                   onClick={handleReturnToEntry}
-                  className="px-2.5 py-1.5 rounded-full bg-[#fffdf9] hover:bg-[#faf5ec] border border-[#e2d4c0] text-[#7d6e65] text-xs font-semibold shrink-0"
+                  className="px-3.5 py-2 rounded-full bg-[#fffdf9] hover:bg-[#faf5ec] border border-[#d4b48c] text-[#5c4d47] text-sm sm:text-base font-bold shrink-0"
                 >
                   처음 화면
                 </button>
                 <button
                   onClick={handleStartClassicMode}
-                  className="px-3 py-1.5 rounded-full bg-[#faf5ec] hover:bg-[#f3e9d8] border border-[#d4b48c] text-[#5c4d47] text-xs font-semibold shrink-0"
+                  className="px-4 py-2 rounded-full bg-[#faf5ec] hover:bg-[#f3e9d8] border border-[#cbb79b] text-[#3b2f2f] text-sm sm:text-base font-bold shrink-0"
                 >
                   신랑·신부 지인용 보기
                 </button>

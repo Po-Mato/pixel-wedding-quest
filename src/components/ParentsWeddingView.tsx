@@ -289,49 +289,49 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
   // Dynamic font-size classes tailored for senior readability across ALL interactive elements
   const textScale = {
     normal: {
-      body: 'text-[16px] leading-[1.85]',
-      sub: 'text-[14px] leading-[1.7]',
-      heading: 'text-[22px] leading-[1.35]',
-      heroTitle: 'text-[26px] sm:text-[30px] leading-[1.3]',
-      nameLarge: 'text-[20px]',
-      btn: 'text-[15px] py-3 px-4',
-      label: 'text-[13px] leading-[1.5]',
-      chip: 'text-[13px] sm:text-[14px] py-2.5 px-2',
-      caption: 'text-[13px] leading-[1.5]',
-      calHead: 'text-sm sm:text-base',
-      calDay: 'text-base sm:text-lg',
-      calCell: 'h-10',
-      calCircle: 'w-9 h-9',
-    },
-    large: {
-      body: 'text-[18px] leading-[1.9]',
-      sub: 'text-[16px] leading-[1.75]',
+      body: 'text-[18px] leading-[1.85]',
+      sub: 'text-[16px] leading-[1.7]',
       heading: 'text-[24px] leading-[1.35]',
       heroTitle: 'text-[28px] sm:text-[32px] leading-[1.3]',
       nameLarge: 'text-[22px]',
       btn: 'text-[17px] py-3.5 px-4',
       label: 'text-[15px] leading-[1.5]',
-      chip: 'text-[15px] py-3 px-2.5',
+      chip: 'text-[15px] py-2.5 px-2',
       caption: 'text-[15px] leading-[1.55]',
       calHead: 'text-base sm:text-lg',
       calDay: 'text-lg sm:text-xl',
       calCell: 'h-10',
       calCircle: 'w-10 h-10',
     },
-    xlarge: {
-      body: 'text-[20px] leading-[1.95]',
-      sub: 'text-[18px] leading-[1.8]',
+    large: {
+      body: 'text-[20px] leading-[1.9]',
+      sub: 'text-[18px] leading-[1.75]',
       heading: 'text-[27px] leading-[1.35]',
       heroTitle: 'text-[31px] sm:text-[35px] leading-[1.3]',
       nameLarge: 'text-[24px]',
-      btn: 'text-[19px] py-4 px-5',
+      btn: 'text-[19px] py-4 px-4',
       label: 'text-[17px] leading-[1.55]',
-      chip: 'text-[17px] py-3.5 px-3',
+      chip: 'text-[16px] sm:text-[17px] py-3 px-2',
       caption: 'text-[17px] leading-[1.6]',
       calHead: 'text-lg sm:text-xl',
       calDay: 'text-xl sm:text-2xl',
       calCell: 'h-11',
       calCircle: 'w-11 h-11',
+    },
+    xlarge: {
+      body: 'text-[23px] leading-[1.9]',
+      sub: 'text-[20px] leading-[1.8]',
+      heading: 'text-[30px] leading-[1.35]',
+      heroTitle: 'text-[34px] sm:text-[38px] leading-[1.3]',
+      nameLarge: 'text-[27px]',
+      btn: 'text-[21px] py-4 px-5',
+      label: 'text-[19px] leading-[1.55]',
+      chip: 'text-[18px] py-3.5 px-1.5',
+      caption: 'text-[19px] leading-[1.6]',
+      calHead: 'text-lg sm:text-xl',
+      calDay: 'text-[22px] sm:text-[25px]',
+      calCell: 'h-12',
+      calCircle: 'w-12 h-12',
     },
   }[fontScale];
 
@@ -626,10 +626,10 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
         }`}
       >
         {!isCompactTopBar && (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[#4a3a33] font-bold text-sm">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-[#4a3a33] font-bold text-base">
               <Type className="w-4 h-4 text-[#b35c66]" />
-              <span>글씨 크기 조절</span>
+              <span>글씨 크기</span>
             </div>
 
             <div className="inline-flex rounded-xl bg-[#f5efe6] p-1 border border-[#dfd2be]">
@@ -644,7 +644,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setFontScale(opt.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors ${
+                  className={`px-3 py-2 rounded-lg text-[14px] sm:text-[15px] font-bold transition-colors whitespace-nowrap ${
                     fontScale === opt.id
                       ? 'bg-[#2d221e] text-[#fffdf9]'
                       : 'text-[#69584f] hover:text-[#2d221e]'
@@ -660,16 +660,16 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
         {/* Big Quick-Jump Anchor Buttons with Active Scroll Spy (5 Sections) */}
         <div
           className={`grid grid-cols-5 gap-1 text-center ${
-            isCompactTopBar ? '' : 'pt-1 border-t border-[#efe6d8]'
+            isCompactTopBar ? '' : 'pt-1.5 border-t border-[#efe6d8]'
           }`}
         >
           {(
             [
-              { id: 'parents-greeting', label: '모시는 글' },
+              { id: 'parents-greeting', label: '인사말' },
               { id: 'parents-contact', label: '연락처' },
-              { id: 'parents-location', label: '오시는 길' },
+              { id: 'parents-location', label: '길안내' },
               { id: 'parents-gift', label: '계좌' },
-              { id: 'parents-rsvp', label: '참석전달' },
+              { id: 'parents-rsvp', label: '참석' },
             ] as const
           ).map((nav) => {
             const isActive = activeNavId === nav.id;
@@ -683,7 +683,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                     behavior: prefersReducedMotion() ? 'auto' : 'smooth',
                   });
                 }}
-                className={`py-2.5 px-0.5 rounded-xl border text-[12px] sm:text-sm font-bold whitespace-nowrap transition-colors ${
+                className={`py-2.5 px-1 rounded-xl border text-[14px] sm:text-[15px] font-bold whitespace-nowrap transition-colors ${
                   isActive
                     ? 'bg-[#2d221e] text-[#fffdf9] border-[#2d221e] shadow-sm'
                     : 'bg-[#faf5ec] hover:bg-[#f1e7d6] border-[#e2d4c0] text-[#3b2f2f]'
@@ -749,8 +749,8 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
             />
             {config.gallery[0] && (
-              <span className="print:hidden absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-[#2d221e]/80 text-white text-xs sm:text-sm font-sans font-bold backdrop-blur-sm flex items-center gap-1.5 shadow-md">
-                <ZoomIn className="w-3.5 h-3.5" />
+              <span className="print:hidden absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#2d221e]/85 text-white text-sm sm:text-base font-sans font-bold backdrop-blur-sm flex items-center gap-1.5 shadow-md">
+                <ZoomIn className="w-4 h-4" />
                 <span>크게 보기</span>
               </span>
             )}
@@ -1188,13 +1188,13 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                   className="absolute inset-0 bg-transparent cursor-pointer"
                 />
               )}
-              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 bg-[#fffdf9]/95 text-[#2d221e] border border-[#b35c66] px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap">
+              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 bg-[#fffdf9]/95 text-[#2d221e] border border-[#b35c66] px-3.5 py-1 rounded-full text-sm sm:text-base font-bold shadow-sm whitespace-nowrap max-w-[92%] truncate">
                 📍 {config.wedding.venueName} ({config.wedding.hallName})
               </div>
               <button
                 type="button"
                 onClick={() => setMapInteractive((prev) => !prev)}
-                className={`absolute bottom-2.5 right-2.5 z-10 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-md border flex items-center gap-1.5 backdrop-blur-sm transition-colors ${
+                className={`absolute bottom-2.5 right-2.5 z-10 px-3.5 py-2 rounded-full text-sm sm:text-base font-bold shadow-md border flex items-center gap-1.5 backdrop-blur-sm transition-colors ${
                   mapInteractive
                     ? 'bg-[#2d221e]/95 text-[#fffdf9] border-[#d4b48c]'
                     : 'bg-[#fffdf9]/95 text-[#2d221e] border-[#c9b69c] hover:bg-[#faf5ec]'
@@ -1384,7 +1384,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                   <div className={`${textScale.sub} font-semibold text-[#56463f]`}>
                     {acc.bank}
                   </div>
-                  <div className={`${textScale.nameLarge} font-extrabold text-[#2d221e] tabular-nums tracking-wider mt-0.5 select-all`}>
+                  <div className={`${textScale.nameLarge} font-extrabold text-[#2d221e] tabular-nums tracking-normal sm:tracking-wider mt-0.5 select-all break-all`}>
                     {hasNumber ? acc.accountNumber : '계좌 정보 불러오는 중'}
                   </div>
                 </div>
@@ -1547,7 +1547,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
               <div className={`${textScale.sub} font-bold text-[#22472f]`}>
                 등록하신 참석 의사 확인 · {myLatestEntry.name}님
               </div>
-              <div className="text-sm text-[#355e40] font-semibold">
+              <div className={`${textScale.label} text-[#355e40] font-semibold`}>
                 {myLatestEntry.side === 'bride'
                   ? '신부측'
                   : myLatestEntry.side === 'groom'
@@ -2002,7 +2002,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setVisibleGuestbookCount(5)}
-                      className="w-full py-3 rounded-2xl bg-[#fffdf9] hover:bg-[#faf5ec] border border-[#dfd2be] text-[#69584f] text-sm font-bold"
+                      className={`w-full py-3 rounded-2xl bg-[#fffdf9] hover:bg-[#faf5ec] border border-[#dfd2be] text-[#69584f] ${textScale.sub} font-bold`}
                     >
                       최근 5건만 간략히 보기 ▲
                     </button>
@@ -2061,7 +2061,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
             type="button"
             onClick={() => setShowSideShareLinks((prev) => !prev)}
             aria-expanded={showSideShareLinks}
-            className="text-xs sm:text-sm font-bold text-[#69584f] hover:text-[#2d221e] underline underline-offset-4 py-1"
+            className={`${textScale.label} font-bold text-[#69584f] hover:text-[#2d221e] underline underline-offset-4 py-1.5`}
           >
             {showSideShareLinks
               ? '혼주별 전용 링크 접기 ▲'
@@ -2069,12 +2069,12 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
           </button>
 
           {showSideShareLinks && (
-            <div className="grid grid-cols-2 gap-2 pt-2.5 animate-fadeIn">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2.5 animate-fadeIn">
               <button
                 type="button"
                 onClick={() => handleShareParentsPage('groom', 'groom')}
                 style={{ order: groomOrder }}
-                className="py-2.5 px-3 rounded-xl bg-[#faf5ec] hover:bg-[#f0e5d4] border border-[#d8c7b0] text-xs sm:text-sm font-bold text-[#3b2f2f]"
+                className={`${textScale.chip} rounded-xl bg-[#faf5ec] hover:bg-[#f0e5d4] border border-[#d8c7b0] font-bold text-[#3b2f2f]`}
               >
                 {copiedShare === 'groom'
                   ? '✓ 신랑측 혼주용 복사됨'
@@ -2084,7 +2084,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                 type="button"
                 onClick={() => handleShareParentsPage('bride', 'bride')}
                 style={{ order: brideOrder }}
-                className="py-2.5 px-3 rounded-xl bg-[#faf5ec] hover:bg-[#f0e5d4] border border-[#d8c7b0] text-xs sm:text-sm font-bold text-[#b35c66]"
+                className={`${textScale.chip} rounded-xl bg-[#faf5ec] hover:bg-[#f0e5d4] border border-[#d8c7b0] font-bold text-[#b35c66]`}
               >
                 {copiedShare === 'bride'
                   ? '✓ 신부측 혼주용 복사됨'
@@ -2184,7 +2184,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                 type="button"
                 onClick={() => setShowTaxiCard(false)}
                 aria-label="택시 안내 닫기"
-                className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-bold flex items-center gap-1 shrink-0"
+                className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-base font-bold flex items-center gap-1 shrink-0"
               >
                 <X className="w-4 h-4" /> 닫기
               </button>
@@ -2192,7 +2192,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
 
             <div className="p-6 space-y-5 text-center">
               <div className="space-y-1.5">
-                <div className="inline-block px-3.5 py-1 rounded-full bg-[#fef3c7] border border-[#f59e0b] text-[#92400e] text-sm font-extrabold">
+                <div className="inline-block px-3.5 py-1 rounded-full bg-[#fef3c7] border border-[#f59e0b] text-[#92400e] text-base font-extrabold">
                   목적지 (예식장)
                 </div>
                 <h3 className="text-[32px] sm:text-[38px] font-extrabold text-[#111111] leading-tight tracking-tight break-keep">
@@ -2204,7 +2204,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
               </div>
 
               <div className="bg-[#f8f5ef] border-2 border-[#d4c4ac] rounded-2xl p-4 space-y-2 text-left">
-                <div className="text-xs font-bold text-[#69584f]">도로명 주소</div>
+                <div className="text-base font-bold text-[#69584f]">도로명 주소</div>
                 <div className="text-[22px] sm:text-[26px] font-extrabold text-[#111111] leading-snug break-keep">
                   {config.wedding.addressRoad}
                 </div>
@@ -2264,9 +2264,9 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
               onClick={handleCycleFontScale}
               aria-label="글씨 크기 변경"
               title="글씨 크기 바꾸기 (보통 → 크게 → 아주 크게)"
-              className="px-3.5 py-2 rounded-full bg-[#fffdf9]/95 hover:bg-[#faf5ec] text-[#2d221e] border-2 border-[#c9b69c] shadow-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 backdrop-blur-sm transition-all active:scale-95"
+              className="px-4 py-2.5 rounded-full bg-[#fffdf9]/95 hover:bg-[#faf5ec] text-[#2d221e] border-2 border-[#c9b69c] shadow-lg text-[15px] sm:text-base font-bold flex items-center gap-1.5 backdrop-blur-sm transition-all active:scale-95"
             >
-              <Type className="w-3.5 h-3.5 text-[#b35c66]" />
+              <Type className="w-4 h-4 text-[#b35c66]" />
               <span>글씨: {fontScaleLabelMap[fontScale]}</span>
             </button>
           )}
@@ -2280,7 +2280,7 @@ export const ParentsWeddingView: React.FC<ParentsWeddingViewProps> = ({
                 });
               }}
               aria-label="맨 위로 이동"
-              className="px-4 py-2.5 rounded-full bg-[#2d221e]/95 hover:bg-[#1e1613] text-[#fffdf9] border-2 border-[#d4b48c] shadow-lg text-sm font-bold flex items-center gap-1.5 backdrop-blur-sm transition-all active:scale-95"
+              className="px-4 py-2.5 rounded-full bg-[#2d221e]/95 hover:bg-[#1e1613] text-[#fffdf9] border-2 border-[#d4b48c] shadow-lg text-[15px] sm:text-base font-bold flex items-center gap-1.5 backdrop-blur-sm transition-all active:scale-95"
             >
               <ArrowUp className="w-4 h-4 text-[#f0d29c]" />
               <span>맨 위로</span>

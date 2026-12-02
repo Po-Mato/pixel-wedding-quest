@@ -40,7 +40,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     }
   > = {
     groom: {
-      title: '신랑측 부모님 지인 · 어르신용',
+      title: '신랑측 어르신용',
       parentsLine: `혼주 ${config.groom.fatherName} · ${config.groom.motherName}님 지인`,
       buttonClass:
         'bg-[#3b2f2f] hover:bg-[#2a2121] text-[#fffdf9] border-[#2a2121]',
@@ -49,7 +49,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       arrowWrapClass: 'bg-white/15 text-[#fffdf9]',
     },
     bride: {
-      title: '신부측 부모님 지인 · 어르신용',
+      title: '신부측 어르신용',
       parentsLine: `혼주 ${config.bride.fatherName} · ${config.bride.motherName}님 지인`,
       buttonClass:
         'bg-[#b85660] hover:bg-[#a24751] text-white border-[#9e454f]',
@@ -100,8 +100,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
       </div>
 
-      {/* Compact Arched Bridal Cover Frame (Tuned so all 4 buttons fit above-the-fold on mobile) */}
-      <div className="relative mx-auto max-w-[168px] sm:max-w-[192px] aspect-[4/3.4] rounded-t-full rounded-b-2xl border-2 border-[#d4b48c] bg-[#faf5ec] p-1 shadow-sm overflow-hidden">
+      {/* Compact Arched Bridal Cover Frame (Tuned so enlarged senior cards + 4 buttons fit above-the-fold) */}
+      <div className="relative mx-auto max-w-[156px] sm:max-w-[180px] aspect-[4/3.3] rounded-t-full rounded-b-2xl border-2 border-[#d4b48c] bg-[#faf5ec] p-1 shadow-sm overflow-hidden">
         <div className="relative w-full h-full rounded-t-full rounded-b-xl overflow-hidden bg-[#f3ede2]">
           <img
             src={PIXEL_ASSETS.weddingCover}
@@ -158,13 +158,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* 4 Tailored Audience Buttons: Parents/Elders First with High-Contrast Primary Emphasis */}
       <div className="space-y-3 font-sans text-left">
-        {/* Priority 1: Groom / Bride Parents & Elders (Top, High-Contrast Large Cards) */}
+        {/* Priority 1: Groom / Bride Parents & Elders (Top, High-Contrast Large Typography Cards) */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-xs font-extrabold text-[#3b2f2f]">
-              큰글씨 청첩장 · 부모님 지인 및 어르신용
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <span className="text-[15px] sm:text-base font-extrabold text-[#3b2f2f]">
+              큰글씨 청첩장 · 어르신용
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#fcf0f1] text-[#b85660] border border-[#ebd2d4]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#fcf0f1] text-[#b85660] border border-[#ebd2d4] shrink-0">
               보기 쉬운 화면
             </span>
           </div>
@@ -179,26 +179,26 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   soundEngine.playSelect();
                   onSelectEntry('parents', side);
                 }}
-                className={`w-full min-h-[68px] rounded-2xl border-2 px-4 py-3.5 flex items-center justify-between gap-2.5 shadow-md transition-all active:scale-[0.99] ${opt.buttonClass}`}
+                className={`w-full min-h-[76px] rounded-2xl border-2 px-4 py-4 flex items-center justify-between gap-2.5 shadow-md transition-all active:scale-[0.99] ${opt.buttonClass}`}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[16px] sm:text-[17px] font-extrabold leading-snug tracking-tight">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[19px] sm:text-[21px] font-extrabold leading-snug tracking-tight">
                       {opt.title}
                     </span>
                     <span
-                      className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${opt.pillClass}`}
+                      className={`text-[13px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${opt.pillClass}`}
                     >
                       큰글씨
                     </span>
                   </div>
-                  <div className={`text-[13px] font-medium mt-0.5 truncate ${opt.subTextClass}`}>
+                  <div className={`text-[15px] sm:text-base font-semibold mt-1 truncate ${opt.subTextClass}`}>
                     {opt.parentsLine}
                   </div>
                 </div>
                 <span
                   aria-hidden="true"
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${opt.arrowWrapClass}`}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${opt.arrowWrapClass}`}
                 >
                   <ChevronRight className="w-5 h-5" />
                 </span>
