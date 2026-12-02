@@ -10,7 +10,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { WeddingConfig, GalleryItem } from '../../data/weddingConfig';
+import {
+  GARDEN_MAPS,
+  GardenMapId,
+  WeddingConfig,
+  GalleryItem,
+} from '../../data/weddingConfig';
 import { PixelHeart, PixelSceneBanner } from '../PixelSprites';
 import { soundEngine } from '../../utils/soundEngine';
 import { incrementReactionCounter } from '../../utils/weddingCloudSync';
@@ -21,6 +26,16 @@ const PhotoBoothModal = React.lazy(() =>
 );
 
 const STORAGE_GALLERY_LIKES_KEY = 'pixel_wedding_quest_gallery_likes_v1';
+const STORAGE_GALLERY_LIKED_IDS_KEY = 'pixel_wedding_quest_gallery_liked_ids_v1';
+
+const GALLERY_THEME_TO_MAP: Record<GalleryItem['pixelTheme'], GardenMapId> = {
+  cherry_blossom: 'garden',
+  sunset_beach: 'memory',
+  starry_camp: 'reception',
+  royal_castle: 'chapel',
+  autumn_cafe: 'memory',
+  snow_village: 'garden',
+};
 
 interface GallerySectionProps {
   config: WeddingConfig;
@@ -62,6 +77,15 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
     }
     return init;
   });
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_GALLERY_LIKED_IDS_KEY);
+      if (saved) return JSON.parse(saved) as Record<string, boolean>;
+    } catch {
+      // ignore
+    }
+    return {};
+  });
   const [imgErrorMap, setImgErrorMap] = useState<Record<string, boolean>>({});
   const [imgLoadedMap, setImgLoadedMap] = useState<Record<string, boolean>>({});
 
@@ -91,10 +115,33 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
     }
   }, [likesMap]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_GALLERY_LIKED_IDS_KEY, JSON.stringify(likedIds));
+    } catch {
+      // ignore
+    }
+  }, [likedIds]);
+
   const activeItem: GalleryItem = config.gallery[selectedIdx] || config.gallery[0];
+  const recommendedMapId: GardenMapId =
+    GALLERY_THEME_TO_MAP[activeItem.pixelTheme] || 'garden';
+  const recommendedMapMeta = GARDEN_MAPS[recommendedMapId];
+  const isActiveLiked = Boolean(likedIds[activeItem.id]);
 
   const handleLike = (id: string) => {
+    const alreadyLiked = Boolean(likedIds[id]);
+    if (alreadyLiked) {
+      soundEngine.playBlip(480);
+      setLikedIds((prev) => ({ ...prev, [id]: false }));
+      setLikesMap((prev) => ({
+        ...prev,
+        [id]: Math.max(0, (prev[id] || 1) - 1),
+      }));
+      return;
+    }
     soundEngine.playCoin();
+    setLikedIds((prev) => ({ ...prev, [id]: true }));
     setLikesMap((prev) => ({
       ...prev,
       [id]: (prev[id] || 0) + 1,
@@ -425,11 +472,18 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
           </div>
 
           <button
+            type="button"
+            aria-pressed={isActiveLiked}
+            aria-label={isActiveLiked ? '좋아요 취소' : '이 사진 좋아요'}
             onClick={() => handleLike(activeItem.id)}
-            className="px-3 py-1.5 rounded-full bg-[#fffdf9] hover:bg-[#fcf0f1] border border-[#e2a3a9] text-[#b85d67] text-xs font-sans font-semibold shrink-0 flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+            className={`px-3 py-1.5 rounded-full border text-xs font-sans font-semibold shrink-0 flex items-center gap-1.5 shadow-sm transition-all active:scale-95 ${
+              isActiveLiked
+                ? 'bg-[#d97b84] border-[#c56871] text-white'
+                : 'bg-[#fffdf9] hover:bg-[#fcf0f1] border-[#e2a3a9] text-[#b85d67]'
+            }`}
           >
-            <PixelHeart size={14} color="#d97b84" />
-            <span>{likesMap[activeItem.id] || 0}</span>
+            <PixelHeart size={14} color={isActiveLiked ? '#ffffff' : '#d97b84'} />
+            <span className="tabular-nums">{likesMap[activeItem.id] || 0}</span>
           </button>
         </div>
       </div>
@@ -479,8 +533,12 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
           <div className="text-xs sm:text-sm font-bold text-[#3b2f2f] mt-0.5">
             📸 신랑·신부 3등신 캐릭터와 기념 폴라로이드 찍기
           </div>
-          <p className="text-[11px] text-[#7d6e65] font-sans mt-0.5">
-            내 하객 캐릭터와 배경 맵을 골라 나만의 웨딩 폴라로이드 카드를 저장해 보세요!
+          <p className="text-[11px] text-[#7d6e65] font-sans mt-0.5 break-keep">
+            지금 보시는 사진과 어울리는{' '}
+            <strong className="text-[#b85d67]">
+              {recommendedMapMeta.icon} {recommendedMapMeta.tabLabel}
+            </strong>{' '}
+            배경으로 바로 촬영해 보세요!
           </p>
         </div>
 
@@ -501,6 +559,7 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
         <Suspense fallback={null}>
           <PhotoBoothModal
             config={config}
+            initialMapId={recommendedMapId}
             onClose={() => setShowPhotoBooth(false)}
             onUnlockTitle={onUnlockTitle}
           />
@@ -664,11 +723,17 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
                 </div>
                 <button
                   type="button"
+                  aria-pressed={isActiveLiked}
+                  aria-label={isActiveLiked ? '좋아요 취소' : '이 사진 좋아요'}
                   onClick={() => handleLike(activeItem.id)}
-                  className="px-3.5 py-2 rounded-full bg-[#fcf0f1] border border-[#e2a3a9] text-[#b85d67] text-xs font-sans font-bold shrink-0 flex items-center gap-1.5"
+                  className={`px-3.5 py-2 rounded-full border text-xs font-sans font-bold shrink-0 flex items-center gap-1.5 transition-all active:scale-95 ${
+                    isActiveLiked
+                      ? 'bg-[#d97b84] border-[#c56871] text-white'
+                      : 'bg-[#fcf0f1] border-[#e2a3a9] text-[#b85d67]'
+                  }`}
                 >
-                  <PixelHeart size={14} color="#d97b84" />
-                  <span>{likesMap[activeItem.id] || 0}</span>
+                  <PixelHeart size={14} color={isActiveLiked ? '#ffffff' : '#d97b84'} />
+                  <span className="tabular-nums">{likesMap[activeItem.id] || 0}</span>
                 </button>
               </div>
             </div>

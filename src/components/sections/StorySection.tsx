@@ -200,24 +200,25 @@ export const StorySection: React.FC<StorySectionProps> = ({
           </h4>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
           {/* Groom Card */}
           <div
             style={{ order: initialSide === 'bride' ? 2 : 1 }}
-            className="bg-[#faf5ec] border border-[#e6d5b8] rounded-xl p-4 flex flex-col items-center text-center">
-            <div className="w-32 h-36 rounded-t-full rounded-b-2xl bg-gradient-to-b from-[#fffdf9] to-[#f4ece0] border border-[#d4b48c] flex items-end justify-center pt-2 mb-3 shadow-sm overflow-hidden">
-              <GroomSprite size={126} variant="portrait" bounce />
+            className="bg-[#faf5ec] border border-[#e6d5b8] rounded-xl p-3 sm:p-4 flex flex-col items-center text-center"
+          >
+            <div className="w-24 h-28 sm:w-32 sm:h-36 rounded-t-full rounded-b-2xl bg-gradient-to-b from-[#fffdf9] to-[#f4ece0] border border-[#d4b48c] flex items-end justify-center pt-2 mb-2.5 shadow-sm overflow-hidden">
+              <GroomSprite size={108} variant="portrait" bounce className="w-full h-full" />
             </div>
-            <span className="text-[11px] text-[#6b9071] font-sans font-semibold">
+            <span className="text-[10px] sm:text-[11px] text-[#6b9071] font-sans font-semibold leading-tight break-keep">
               GROOM · {config.groom.jobClass}
             </span>
-            <div className="text-base font-bold text-[#3b2f2f] mt-0.5">
+            <div className="text-sm sm:text-base font-bold text-[#3b2f2f] mt-0.5">
               신랑 {config.groom.fullName}
             </div>
-            <div className="text-xs text-[#7d6e65] mt-1 font-sans">
+            <div className="text-[11px] sm:text-xs text-[#7d6e65] mt-1 font-sans break-keep leading-snug">
               {config.groom.mbti}
             </div>
-            <p className="mt-3 text-xs text-[#5c4d47] italic bg-[#fffdf9] p-2.5 rounded-lg border border-[#efe6d8] w-full">
+            <p className="mt-2.5 text-[11px] sm:text-xs text-[#5c4d47] italic bg-[#fffdf9] p-2 sm:p-2.5 rounded-lg border border-[#efe6d8] w-full break-keep leading-relaxed flex-1 flex items-center justify-center">
               {fillCoupleText(config.groom.quote, config)}
             </p>
           </div>
@@ -225,20 +226,21 @@ export const StorySection: React.FC<StorySectionProps> = ({
           {/* Bride Card */}
           <div
             style={{ order: initialSide === 'bride' ? 1 : 2 }}
-            className="bg-[#fcf5f5] border border-[#ebd2d4] rounded-xl p-4 flex flex-col items-center text-center">
-            <div className="w-32 h-36 rounded-t-full rounded-b-2xl bg-gradient-to-b from-[#fffdf9] to-[#fae8eb] border border-[#e2a3a9] flex items-end justify-center pt-2 mb-3 shadow-sm overflow-hidden">
-              <BrideSprite size={126} variant="portrait" bounce />
+            className="bg-[#fcf5f5] border border-[#ebd2d4] rounded-xl p-3 sm:p-4 flex flex-col items-center text-center"
+          >
+            <div className="w-24 h-28 sm:w-32 sm:h-36 rounded-t-full rounded-b-2xl bg-gradient-to-b from-[#fffdf9] to-[#fae8eb] border border-[#e2a3a9] flex items-end justify-center pt-2 mb-2.5 shadow-sm overflow-hidden">
+              <BrideSprite size={108} variant="portrait" bounce className="w-full h-full" />
             </div>
-            <span className="text-[11px] text-[#d97b84] font-sans font-semibold">
+            <span className="text-[10px] sm:text-[11px] text-[#d97b84] font-sans font-semibold leading-tight break-keep">
               BRIDE · {config.bride.jobClass}
             </span>
-            <div className="text-base font-bold text-[#3b2f2f] mt-0.5">
+            <div className="text-sm sm:text-base font-bold text-[#3b2f2f] mt-0.5">
               신부 {config.bride.fullName}
             </div>
-            <div className="text-xs text-[#7d6e65] mt-1 font-sans">
+            <div className="text-[11px] sm:text-xs text-[#7d6e65] mt-1 font-sans break-keep leading-snug">
               {config.bride.mbti}
             </div>
-            <p className="mt-3 text-xs text-[#5c4d47] italic bg-[#fffdf9] p-2.5 rounded-lg border border-[#f5e1e3] w-full">
+            <p className="mt-2.5 text-[11px] sm:text-xs text-[#5c4d47] italic bg-[#fffdf9] p-2 sm:p-2.5 rounded-lg border border-[#f5e1e3] w-full break-keep leading-relaxed flex-1 flex items-center justify-center">
               {fillCoupleText(config.bride.quote, config)}
             </p>
           </div>
@@ -275,26 +277,51 @@ export const StorySection: React.FC<StorySectionProps> = ({
           </h4>
         </div>
 
-        <div className="space-y-4 relative before:absolute before:top-3 before:bottom-3 before:left-3.5 before:w-[1px] before:bg-[#d4b48c]">
-          {config.storyLog.map((item, idx) => (
-            <div key={idx} className="relative pl-9">
-              <div className="absolute left-2 top-2 w-3 h-3 rounded-full bg-[#d97b84] border-2 border-[#fffdf9] shadow" />
-              <div className="bg-[#faf5ec] border border-[#e6d5b8] rounded-lg p-3.5">
-                <div className="flex items-center justify-between gap-2 mb-1 font-sans">
-                  <span className="text-[11px] font-bold text-[#d97b84]">
-                    {item.chapter}
-                  </span>
-                  <span className="text-xs text-[#8c7a70] font-medium">
-                    {item.date}
-                  </span>
+        <div className="space-y-4 relative before:absolute before:top-4 before:bottom-4 before:left-3.5 before:w-[1.5px] before:bg-[#d4b48c]">
+          {config.storyLog.map((item, idx) => {
+            const seasonEmoji = /여름/.test(item.chapter)
+              ? '☀️'
+              : /가을/.test(item.chapter)
+              ? '🍁'
+              : /겨울/.test(item.chapter)
+              ? '❄️'
+              : idx === config.storyLog.length - 1
+              ? '💐'
+              : '🌸';
+            return (
+              <div key={idx} className="relative pl-9">
+                <div
+                  aria-hidden="true"
+                  className="absolute left-0.5 top-2.5 w-6 h-6 rounded-full bg-[#fffdf9] border-2 border-[#d97b84] flex items-center justify-center text-[11px] shadow-sm"
+                >
+                  {seasonEmoji}
                 </div>
-                <div className="text-sm font-bold text-[#3b2f2f] mb-1">
-                  {item.title}
+                <div className="bg-[#faf5ec] border border-[#e6d5b8] rounded-xl p-3.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1 font-sans">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-bold text-[#d97b84]">
+                        {item.chapter}
+                      </span>
+                      {item.badge && (
+                        <span className="text-[9px] font-bold tracking-wider px-1.5 py-0.5 rounded-full bg-[#fffdf9] border border-[#e2d4c0] text-[#9c897e] uppercase">
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-[#8c7a70] font-medium tabular-nums">
+                      {item.date}
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-[#3b2f2f] mb-1 break-keep">
+                    {item.title}
+                  </div>
+                  <p className="text-xs text-[#5c4d47] leading-relaxed break-keep">
+                    {item.desc}
+                  </p>
                 </div>
-                <p className="text-xs text-[#5c4d47] leading-relaxed">{item.desc}</p>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

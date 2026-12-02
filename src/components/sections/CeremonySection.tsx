@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Clock, Download } from 'lucide-react';
+import { Calendar, Clock, Download, Utensils } from 'lucide-react';
 import { WeddingConfig } from '../../data/weddingConfig';
 import { PixelHeart, PixelRing } from '../PixelSprites';
 import { soundEngine } from '../../utils/soundEngine';
@@ -90,31 +90,37 @@ export const CeremonySection: React.FC<CeremonySectionProps> = ({ config }) => {
       ? new Date('2027-05-01T17:10:00+09:00').getTime()
       : parsed.getTime();
     const min = 60 * 1000;
-    return [
-      {
-        time: `${formatTimeHm(baseMs - 60 * min)} ~ ${formatTimeHm(baseMs)}`,
-        title: '포토부스 & 신부대기실 맞이',
-        desc: `${config.wedding.hallName} 로비에서 하객 맞이와 신부대기실 기념 촬영이 진행됩니다.`,
-      },
-      {
-        time: `${formatTimeHm(baseMs)} ~ ${formatTimeHm(baseMs + 40 * min)}`,
-        title: '1부 · 본식 예식 진행',
-        desc: '따뜻한 축가와 성혼선언으로 두 사람의 서약식이 진행됩니다.',
-      },
-      {
-        time: `${formatTimeHm(baseMs + 40 * min)} ~ ${formatTimeHm(baseMs + 60 * min)}`,
-        title: '부케 토스 & 기념 사진 촬영',
-        desc: '가족, 친지 및 하객분들과 함께 소중한 순간을 사진으로 남깁니다.',
-      },
-      {
+    return {
+      ceremonyTimeLabel: formatTimeHm(baseMs),
+      mainTimeline: [
+        {
+          step: '01',
+          time: `${formatTimeHm(baseMs - 60 * min)} ~ ${formatTimeHm(baseMs)}`,
+          title: '포토부스 & 신부대기실 맞이',
+          desc: `${config.wedding.hallName} 로비에서 하객 맞이와 신부대기실 기념 촬영이 진행됩니다.`,
+        },
+        {
+          step: '02',
+          time: `${formatTimeHm(baseMs)} ~ ${formatTimeHm(baseMs + 40 * min)}`,
+          title: '1부 · 본식 예식 진행',
+          desc: '따뜻한 축가와 성혼선언으로 두 사람의 서약식이 진행됩니다.',
+        },
+        {
+          step: '03',
+          time: `${formatTimeHm(baseMs + 40 * min)} ~ ${formatTimeHm(baseMs + 60 * min)}`,
+          title: '부케 토스 & 기념 사진 촬영',
+          desc: '가족, 친지 및 하객분들과 함께 소중한 순간을 사진으로 남깁니다.',
+        },
+      ],
+      diningInfo: {
         time: `${formatTimeHm(baseMs - 30 * min)} ~ ${formatTimeHm(baseMs + 120 * min)}`,
         title: '2부 · 연회장 식사 대접',
         desc: '정성껏 준비한 연회장 식사로 감사의 마음을 대접합니다.',
       },
-    ];
+    };
   };
 
-  const ceremonySteps = getCeremonySchedule();
+  const { ceremonyTimeLabel, mainTimeline, diningInfo } = getCeremonySchedule();
 
   return (
     <div className="space-y-6">
@@ -164,8 +170,16 @@ export const CeremonySection: React.FC<CeremonySectionProps> = ({ config }) => {
               return (
                 <div
                   key={day}
-                  className="relative h-8 flex items-center justify-center"
+                  className="relative h-10 flex flex-col items-center justify-center"
                 >
+                  {isWeddingDay && (
+                    <span
+                      aria-hidden="true"
+                      className="text-[8px] leading-none text-[#d97b84] -mt-1 mb-0.5"
+                    >
+                      ♥
+                    </span>
+                  )}
                   <span
                     className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
                       isWeddingDay
@@ -179,6 +193,11 @@ export const CeremonySection: React.FC<CeremonySectionProps> = ({ config }) => {
                   >
                     {day}
                   </span>
+                  {isWeddingDay && (
+                    <span className="text-[9px] font-sans font-bold text-[#b85d67] leading-none mt-0.5 tabular-nums">
+                      {ceremonyTimeLabel}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -245,49 +264,73 @@ export const CeremonySection: React.FC<CeremonySectionProps> = ({ config }) => {
           )}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 font-sans">
+        <div className="mt-5 grid grid-cols-2 gap-2 font-sans">
           <button
             type="button"
             onClick={handleOpenGoogleCalendar}
-            className="pixel-btn bg-[#d97b84] hover:bg-[#c56871] text-white border-[#b85d67] px-3.5 py-2 text-xs font-bold flex items-center gap-1.5"
+            className="pixel-btn min-h-[42px] bg-[#d97b84] hover:bg-[#c56871] text-white border-[#b85d67] px-3 py-2 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>구글 캘린더에 등록</span>
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            <span>구글 캘린더</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownloadIcs}
-            className="pixel-btn bg-[#faf5ec] hover:bg-[#f3e9d8] text-[#5c4d47] px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5"
+            className="pixel-btn min-h-[42px] bg-[#faf5ec] hover:bg-[#f3e9d8] text-[#5c4d47] px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-[#c59b6d]" />
-            <span>애플·기본 캘린더 저장 (.ics)</span>
+            <Download className="w-3.5 h-3.5 text-[#c59b6d] shrink-0" />
+            <span>애플·기본 (.ics)</span>
           </button>
         </div>
       </div>
 
-      {/* Ceremony Program */}
-      <div className="pixel-card p-5 sm:p-6 bg-[#fffdf9]">
-        <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-[#3b2f2f] mb-4">
+      {/* Ceremony Program: Vertical Timeline + Dining Highlight Card */}
+      <div className="pixel-card p-5 sm:p-6 bg-[#fffdf9] space-y-4">
+        <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-[#3b2f2f]">
           <Clock className="w-4 h-4 text-[#c59b6d]" />
           <span>예식 및 피로연 안내</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          {ceremonySteps.map((step, i) => (
-            <div
-              key={i}
-              className="bg-[#faf5ec] border border-[#e6d5b8] rounded-lg p-3.5"
-            >
-              <div className="text-[#c59b6d] font-sans font-bold text-[11px] flex items-center gap-1">
-                <PixelRing size={13} /> {step.time}
+        <ol className="space-y-3 relative before:absolute before:top-3 before:bottom-3 before:left-3.5 before:w-[1.5px] before:bg-[#e2d4c0]">
+          {mainTimeline.map((step) => (
+            <li key={step.step} className="relative pl-9">
+              <span
+                aria-hidden="true"
+                className="absolute left-1 top-2.5 w-5 h-5 rounded-full bg-[#fffdf9] border-2 border-[#d97b84] text-[9px] font-sans font-bold text-[#b85d67] flex items-center justify-center shadow-sm"
+              >
+                {step.step}
+              </span>
+              <div className="bg-[#faf5ec] border border-[#e6d5b8] rounded-xl p-3.5 text-xs">
+                <div className="text-[#c59b6d] font-sans font-bold text-[11px] flex items-center gap-1 tabular-nums">
+                  <PixelRing size={13} /> {step.time}
+                </div>
+                <div className="text-[#3b2f2f] font-bold mt-1">{step.title}</div>
+                <div className="text-[#7d6e65] text-[11px] mt-1 leading-relaxed break-keep">
+                  {step.desc}
+                </div>
               </div>
-              <div className="text-[#3b2f2f] font-bold mt-1">{step.title}</div>
-              <div className="text-[#7d6e65] text-[11px] mt-1 leading-relaxed">
-                {step.desc}
-              </div>
-            </div>
+            </li>
           ))}
+        </ol>
+
+        {/* Dedicated Banquet Dining Highlight Box */}
+        <div className="bg-[#fcf5f5] border border-[#e8b8be] rounded-xl p-4 text-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap font-sans">
+            <div className="font-bold text-[#b85d67] flex items-center gap-1.5">
+              <Utensils className="w-3.5 h-3.5 shrink-0" />
+              <span>{diningInfo.title}</span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-[#d97b84] text-white text-[10px] font-bold">
+              본식 30분 전부터 식사 가능
+            </span>
+          </div>
+          <div className="text-[#5c4d47] font-sans font-bold text-[11px] tabular-nums">
+            이용 시간 · {diningInfo.time}
+          </div>
+          <p className="text-[#7d6e65] text-[11px] leading-relaxed break-keep">
+            {diningInfo.desc}
+          </p>
         </div>
       </div>
     </div>

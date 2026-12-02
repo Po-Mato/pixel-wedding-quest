@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   MapPin,
   Copy,
@@ -10,6 +10,7 @@ import {
   Phone,
   Lock,
   Hand,
+  Share2,
 } from 'lucide-react';
 import { WeddingConfig } from '../../data/weddingConfig';
 import { soundEngine } from '../../utils/soundEngine';
@@ -82,18 +83,70 @@ function buildVenueSummaryBadges(wedding: WeddingConfig['wedding']) {
   };
 }
 
+const SUBWAY_LINE_STYLES: { name: string; colorClass: string }[] = [
+  { name: '1호선', colorClass: 'bg-[#263c96] text-white' },
+  { name: '2호선', colorClass: 'bg-[#00a84d] text-white' },
+  { name: '3호선', colorClass: 'bg-[#ef7c1c] text-white' },
+  { name: '4호선', colorClass: 'bg-[#00a5de] text-white' },
+  { name: '5호선', colorClass: 'bg-[#996cac] text-white' },
+  { name: '6호선', colorClass: 'bg-[#cd7c2f] text-white' },
+  { name: '7호선', colorClass: 'bg-[#747f00] text-white' },
+  { name: '8호선', colorClass: 'bg-[#e6186c] text-white' },
+  { name: '9호선', colorClass: 'bg-[#bdb092] text-[#2d221e]' },
+  { name: '서해선', colorClass: 'bg-[#72b844] text-white' },
+  { name: '신분당선', colorClass: 'bg-[#d4003b] text-white' },
+  { name: '수인분당선', colorClass: 'bg-[#f5a200] text-[#2d221e]' },
+  { name: '경의중앙선', colorClass: 'bg-[#77c4a3] text-[#1f3a2e]' },
+];
+
+function extractSubwayLineBadges(lines: string[]): { name: string; colorClass: string }[] {
+  const joined = lines.join(' ');
+  return SUBWAY_LINE_STYLES.filter((line) => joined.includes(line.name));
+}
+
 export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
-  const [copied, setCopied] = useState(false);
+  const [copiedMode, setCopiedMode] = useState<'address' | 'summary' | null>(null);
   const [mapMode, setMapMode] = useState<'real' | 'pixel'>('real');
   const [mapInteractive, setMapInteractive] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const venueSummary = buildVenueSummaryBadges(config.wedding);
+  const subwayBadges = extractSubwayLineBadges([
+    ...config.wedding.subwayGuide,
+    config.wedding.shuttleGuide || '',
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const scheduleResetCopy = () => {
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedMode(null), 2800);
+  };
 
   const handleCopyAddress = async () => {
     soundEngine.playCoin();
     await copyTextToClipboard(config.wedding.addressRoad);
-    setCopied(true);
+    setCopiedMode('address');
     showToast('예식장 도로명 주소가 복사되었습니다');
-    setTimeout(() => setCopied(false), 2500);
+    scheduleResetCopy();
+  };
+
+  const handleCopyDirectionSummary = async () => {
+    soundEngine.playCoin();
+    const lines = [
+      `[${config.wedding.venueName} ${config.wedding.hallName} 오시는 길]`,
+      `📍 도로명: ${config.wedding.addressRoad}`,
+      config.wedding.subwayGuide[0] ? `🚇 지하철: ${config.wedding.subwayGuide[0]}` : '',
+      config.wedding.parkingGuide[0] ? `🚗 주차: ${config.wedding.parkingGuide[0]}` : '',
+      config.wedding.tel ? `📞 문의: ${config.wedding.tel}` : '',
+    ].filter(Boolean);
+    await copyTextToClipboard(lines.join('\n'));
+    setCopiedMode('summary');
+    showToast('카톡·문자 공유용 길안내 요약이 복사되었습니다');
+    scheduleResetCopy();
   };
 
   const hasValidCoords = hasValidWeddingCoords(config.wedding);
@@ -124,7 +177,7 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
       external: true,
     },
     {
-      name: '티맵 (T-Map)',
+      name: '티맵',
       bg: 'bg-[#3b2f2f] text-white border-[#2a2121]',
       url: tmapDeepLink,
       external: false,
@@ -154,21 +207,39 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
           (지번 : {config.wedding.addressJibun} · Tel. {config.wedding.tel})
         </p>
 
-        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
           <button
             type="button"
             onClick={handleCopyAddress}
-            className="px-4 py-1.5 rounded-full bg-[#faf5ec] hover:bg-[#f3e9d8] border border-[#d4b48c] text-xs font-sans font-medium text-[#5c4d47] flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-1.5 rounded-full bg-[#faf5ec] hover:bg-[#f3e9d8] border border-[#d4b48c] text-xs font-sans font-medium text-[#5c4d47] flex items-center gap-1.5 transition-colors"
           >
-            {copied ? (
+            {copiedMode === 'address' ? (
               <>
                 <Check className="w-3.5 h-3.5 text-[#6b9071]" />
-                <span className="text-[#4d6b53] font-bold">주소가 복사되었습니다</span>
+                <span className="text-[#4d6b53] font-bold">주소 복사됨</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 text-[#c59b6d]" />
-                <span>주소 복사하기</span>
+                <span>주소 복사</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyDirectionSummary}
+            className="px-3.5 py-1.5 rounded-full bg-[#fcf0f1] hover:bg-[#f9e1e4] border border-[#e8b8be] text-xs font-sans font-semibold text-[#b85d67] flex items-center gap-1.5 transition-colors"
+          >
+            {copiedMode === 'summary' ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#4d6b53]" />
+                <span className="text-[#4d6b53] font-bold">요약 복사됨</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5 text-[#d97b84]" />
+                <span>길안내 요약 복사</span>
               </>
             )}
           </button>
@@ -180,7 +251,7 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
               className="px-3.5 py-1.5 rounded-full bg-[#fffdf9] hover:bg-[#faf5ec] border border-[#d4b48c] text-xs font-sans font-medium text-[#5c4d47] flex items-center gap-1.5 transition-colors"
             >
               <Phone className="w-3.5 h-3.5 text-[#d97b84]" />
-              <span>웨딩홀 전화 ({config.wedding.tel})</span>
+              <span>웨딩홀 전화</span>
             </a>
           )}
         </div>
@@ -417,7 +488,7 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
                   soundEngine.playSelect();
                 }
               }}
-              className={`py-2.5 px-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-transform active:scale-95 ${nav.bg}`}
+              className={`min-h-[42px] py-2.5 px-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap shadow-sm transition-transform active:scale-95 ${nav.bg}`}
             >
               <Navigation className="w-3.5 h-3.5 shrink-0" />
               <span>{nav.name}</span>
@@ -429,9 +500,25 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
       {/* Transport Details */}
       <div className="space-y-3 text-xs font-sans">
         <div className="bg-[#faf5ec] border border-[#e6d5b8] rounded-lg p-4">
-          <div className="font-bold text-[#4d6b53] flex items-center gap-1.5 mb-2">
-            <Train className="w-4 h-4" />{' '}
-            {venueSummary.hasShuttle ? '지하철 및 셔틀버스 안내' : '지하철 및 도보 안내'}
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <div className="font-bold text-[#4d6b53] flex items-center gap-1.5">
+              <Train className="w-4 h-4 shrink-0" />
+              <span>
+                {venueSummary.hasShuttle ? '지하철 및 셔틀버스 안내' : '지하철 및 도보 안내'}
+              </span>
+            </div>
+            {subwayBadges.length > 0 && (
+              <div className="flex items-center gap-1 flex-wrap">
+                {subwayBadges.map((badge) => (
+                  <span
+                    key={badge.name}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badge.colorClass}`}
+                  >
+                    {badge.name}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <ul className="space-y-1.5 text-[#5c4d47]">
             {config.wedding.subwayGuide.map((line, i) => (
@@ -440,10 +527,12 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
                 <span>{line}</span>
               </li>
             ))}
-            <li className="flex items-start gap-1.5 text-[#b85d67] font-medium pt-1">
-              <span>•</span>
-              <span>{config.wedding.shuttleGuide}</span>
-            </li>
+            {config.wedding.shuttleGuide && (
+              <li className="flex items-start gap-1.5 text-[#b85d67] font-medium pt-1">
+                <span>•</span>
+                <span>{config.wedding.shuttleGuide}</span>
+              </li>
+            )}
           </ul>
         </div>
 
@@ -462,8 +551,14 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ config }) => {
         </div>
 
         <div className="bg-[#faf5ec] border border-[#e6d5b8] rounded-lg p-4">
-          <div className="font-bold text-[#5c4d47] flex items-center gap-1.5 mb-2">
-            <Car className="w-4 h-4 text-[#c59b6d]" /> 자가용 및 주차 안내
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <div className="font-bold text-[#5c4d47] flex items-center gap-1.5">
+              <Car className="w-4 h-4 text-[#c59b6d] shrink-0" />
+              <span>자가용 및 주차 안내</span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-[#fffdf9] border border-[#d4b48c] text-[#8a6220] text-[10px] font-bold">
+              {venueSummary.parkingSummary}
+            </span>
           </div>
           <ul className="space-y-1.5 text-[#5c4d47]">
             {config.wedding.parkingGuide.map((line, i) => (

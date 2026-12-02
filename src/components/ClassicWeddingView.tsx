@@ -94,6 +94,7 @@ export const ClassicWeddingView: React.FC<ClassicWeddingViewProps> = ({
 }) => {
   const [showBonusEvent, setShowBonusEvent] = useState(false);
   const [heroStyle, setHeroStyle] = useState<'pixel' | 'photo'>('pixel');
+  const [heroPhotoError, setHeroPhotoError] = useState(false);
   const [heroLightboxOpen, setHeroLightboxOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<QuestBuildingId | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -120,7 +121,7 @@ export const ClassicWeddingView: React.FC<ClassicWeddingViewProps> = ({
       : `결혼 +${Math.abs(dayDiff)}일째 💐`;
 
   const heroImageSrc =
-    heroStyle === 'photo' && config.gallery[0]?.imageUrl
+    heroStyle === 'photo' && !heroPhotoError && config.gallery[0]?.imageUrl
       ? config.gallery[0].imageUrl
       : PIXEL_ASSETS.weddingCover;
 
@@ -293,6 +294,9 @@ export const ClassicWeddingView: React.FC<ClassicWeddingViewProps> = ({
               <img
                 src={heroImageSrc}
                 alt={`${firstName} ♥ ${secondName} 웨딩 표지`}
+                onError={() => {
+                  if (heroStyle === 'photo') setHeroPhotoError(true);
+                }}
                 className="w-full h-full object-cover object-[50%_25%] transition-transform duration-500 group-hover:scale-[1.02]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
@@ -632,6 +636,9 @@ export const ClassicWeddingView: React.FC<ClassicWeddingViewProps> = ({
               <img
                 src={heroImageSrc}
                 alt={`${firstName} ♥ ${secondName} 웨딩 표지 확대`}
+                onError={() => {
+                  if (heroStyle === 'photo') setHeroPhotoError(true);
+                }}
                 className="w-full max-h-[75vh] object-contain mx-auto block"
               />
             </div>
