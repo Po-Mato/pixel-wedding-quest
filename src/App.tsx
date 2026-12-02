@@ -891,12 +891,12 @@ export function App() {
               </div>
 
               <div className="pt-2 border-t border-[#efe6d8] space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="h-16 rounded-2xl bg-[#efe6d8]/80 animate-pulse" />
-                  <div className="h-16 rounded-2xl bg-[#f5e1e4]/75 animate-pulse" />
+                <div className="h-16 rounded-2xl bg-[#efe6d8]/90 animate-pulse" />
+                <div className="h-16 rounded-2xl bg-[#f5e1e4]/85 animate-pulse" />
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="h-14 rounded-xl bg-[#faf5ec] border border-[#e6d5b8] animate-pulse" />
+                  <div className="h-14 rounded-xl bg-[#fcf4f5] border border-[#ebd2d4] animate-pulse" />
                 </div>
-                <div className="h-14 rounded-2xl bg-[#faf5ec] border border-[#e6d5b8] animate-pulse" />
-                <div className="h-14 rounded-2xl bg-[#fcf4f5] border border-[#ebd2d4] animate-pulse" />
               </div>
             </div>
           ) : (
