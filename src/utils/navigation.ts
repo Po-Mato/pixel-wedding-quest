@@ -115,6 +115,58 @@ export function openTmap(
   }
 }
 
+/**
+ * 토스 송금 딥링크(supertoss://send)용 은행명 방어적 정규화.
+ * 이미 토스 공식 은행명(예: '우리은행', 'KB국민은행')이면 그대로 통과시키고,
+ * 약칭·생략 표기(예: '국민은행', '기업은행', 'NH농협')만 공식 명칭으로 보정합니다.
+ */
+const TOSS_BANK_ALIAS_MAP: Record<string, string> = {
+  국민: 'KB국민은행',
+  국민은행: 'KB국민은행',
+  KB: 'KB국민은행',
+  KB국민: 'KB국민은행',
+  우리: '우리은행',
+  신한: '신한은행',
+  하나: '하나은행',
+  KEB하나: '하나은행',
+  KEB하나은행: '하나은행',
+  기업: 'IBK기업은행',
+  기업은행: 'IBK기업은행',
+  IBK: 'IBK기업은행',
+  IBK기업: 'IBK기업은행',
+  농협: 'NH농협은행',
+  농협은행: 'NH농협은행',
+  NH: 'NH농협은행',
+  NH농협: 'NH농협은행',
+  제일은행: 'SC제일은행',
+  SC제일: 'SC제일은행',
+  SC은행: 'SC제일은행',
+  산업: 'KDB산업은행',
+  산업은행: 'KDB산업은행',
+  KDB: 'KDB산업은행',
+  카카오: '카카오뱅크',
+  카뱅: '카카오뱅크',
+  토스: '토스뱅크',
+  케이: '케이뱅크',
+  K뱅크: '케이뱅크',
+  새마을: '새마을금고',
+  MG새마을금고: '새마을금고',
+  우체국은행: '우체국',
+  수협: '수협은행',
+  부산: '부산은행',
+  경남: '경남은행',
+  광주: '광주은행',
+  전북: '전북은행',
+  제주: '제주은행',
+};
+
+export function normalizeTossBankName(bank: string): string {
+  const trimmed = (bank || '').trim();
+  if (!trimmed) return '';
+  const compactUpper = trimmed.replace(/\s+/g, '').toUpperCase();
+  return TOSS_BANK_ALIAS_MAP[compactUpper] ?? trimmed;
+}
+
 export async function openTossTransfer(acc: BankAccount): Promise<{
   cleanAccountNumber: string;
   openedApp: boolean;
@@ -128,7 +180,8 @@ export async function openTossTransfer(acc: BankAccount): Promise<{
 
   if (isMobileDevice() && digitsOnly) {
     showToast('계좌번호 복사 완료 · 토스 송금 앱을 연결합니다', 'info');
-    const tossUrl = `supertoss://send?bank=${encodeURIComponent(acc.bank)}&accountNo=${digitsOnly}`;
+    const tossBank = normalizeTossBankName(acc.bank);
+    const tossUrl = `supertoss://send?bank=${encodeURIComponent(tossBank)}&accountNo=${digitsOnly}`;
     window.location.href = tossUrl;
     return { cleanAccountNumber, openedApp: true };
   }
