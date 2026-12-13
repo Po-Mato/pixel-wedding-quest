@@ -65,6 +65,24 @@ import {
   AvatarPickerModal,
   SecretArchiveModal,
 } from './WorldModals';
+import {
+  MultiplayerStatusPill,
+  MultiplayerEventStrip,
+  RemotePlayerActionCard,
+  DropEventResultBanner,
+  QuickChatBar,
+  OnlineRosterModal,
+} from './MultiplayerHud';
+import {
+  ActiveDropEvent,
+  DropRankingEntry,
+  MultiplayerStatus,
+  RoomCounts,
+  RoomRosterEntry,
+  SocialInteractKind,
+} from '../types/multiplayer';
+import { MultiplayerClient } from '../utils/multiplayerClient';
+import { RemotePlayerStore } from '../utils/remotePlayerInterpolator';
 
 const PhotoBoothModal = React.lazy(() =>
   import('./sections/PhotoBoothModal').then((m) => ({ default: m.PhotoBoothModal }))
@@ -136,6 +154,7 @@ const STORAGE_WORLD_COMPLETE_KEY = 'pixel_wedding_quest_world_complete_v1';
 export type WalkMode = 'guest' | 'couple';
 
 const STORAGE_WALK_HINT_KEY = 'pixel_wedding_quest_walk_hint_seen_v1';
+const STORAGE_MULTIPLAYER_ENABLED_KEY = 'pixel_wedding_quest_multiplayer_enabled_v1';
 
 const DEFAULT_VISITED_MAPS: Record<GardenMapId, boolean> = {
   home: true,
@@ -364,9 +383,73 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
   const [activeWalkTargetId, setActiveWalkTargetId] = useState<string | null>(null);
   const [secretRadarNear, setSecretRadarNear] = useState<boolean>(false);
 
-  // Escape key closes open NPC dialogue or story toast
-  useEscapeKey(Boolean(activeDialogueNpc || activeStoryToast), () => {
-    if (activeDialogueNpc) {
+  // Realtime Multiplayer State (Cloudflare Durable Object WebSocket)
+  const [multiplayerEnabled, setMultiplayerEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_MULTIPLAYER_ENABLED_KEY);
+      if (saved === '0') return false;
+    } catch {
+      // ignore
+    }
+    return true;
+  });
+  const [mpStatus, setMpStatus] = useState<MultiplayerStatus>('connecting');
+  const [mpSelfId, setMpSelfId] = useState<string | null>(null);
+  const mpSelfIdRef = useRef<string | null>(null);
+  const [roomCounts, setRoomCounts] = useState<RoomCounts>({
+    total: 1,
+    publicTotal: 0,
+    byMap: {},
+  });
+  const [roomRoster, setRoomRoster] = useState<RoomRosterEntry[]>([]);
+  const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [selectedRemotePlayer, setSelectedRemotePlayer] = useState<{
+    id: string;
+    nickname: string;
+    avatar: AvatarClassId;
+  } | null>(null);
+  const [mpBlessingGauge, setMpBlessingGauge] = useState<number>(0);
+  const [mpBlessingMax, setMpBlessingMax] = useState<number>(20);
+  const [mpFeverUntil, setMpFeverUntil] = useState<number>(0);
+  const mpFeverUntilRef = useRef<number>(0);
+  const [activeDropEvent, setActiveDropEvent] = useState<ActiveDropEvent | null>(null);
+  const activeDropEventRef = useRef<ActiveDropEvent | null>(null);
+  const [myDropScore, setMyDropScore] = useState<number>(0);
+  const [dropResultBanner, setDropResultBanner] = useState<{
+    mapId: GardenMapId;
+    rankings: DropRankingEntry[];
+  } | null>(null);
+  const dropResultTimerRef = useRef<number | null>(null);
+  const claimedDropIdsRef = useRef<Set<string>>(new Set());
+  const localChatBubbleRef = useRef<{ text: string; expiresAt: number } | null>(null);
+  const remoteStoreRef = useRef<RemotePlayerStore>(new RemotePlayerStore());
+  const mpClientRef = useRef<MultiplayerClient | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_MULTIPLAYER_ENABLED_KEY, multiplayerEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [multiplayerEnabled]);
+
+  useEffect(() => {
+    mpSelfIdRef.current = mpSelfId;
+  }, [mpSelfId]);
+
+  useEffect(() => {
+    mpFeverUntilRef.current = mpFeverUntil;
+  }, [mpFeverUntil]);
+
+  useEffect(() => {
+    activeDropEventRef.current = activeDropEvent;
+  }, [activeDropEvent]);
+
+  // Escape key closes open NPC dialogue, remote player card, or story toast
+  useEscapeKey(Boolean(activeDialogueNpc || selectedRemotePlayer || activeStoryToast), () => {
+    if (selectedRemotePlayer) {
+      setSelectedRemotePlayer(null);
+    } else if (activeDialogueNpc) {
       setActiveDialogueNpc(null);
     } else if (activeStoryToast) {
       setActiveStoryToast(null);
@@ -606,6 +689,7 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
         soundEngine.playCoin();
         if (!customOrigin) {
           triggerPlayerAction(getActionForReactionEmoji(emoji));
+          mpClientRef.current?.sendReact(emoji);
         }
         incrementReactionCounter('blessing')
           .then((res) => {
@@ -747,9 +831,17 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
       setNearbySecret(null);
       setActiveStoryToast(null);
       setActiveDialogueNpc(null);
+      setSelectedRemotePlayer(null);
       setActiveWalkTargetId(null);
       setSecretRadarNear(false);
       tapRippleRef.current = null;
+      remoteStoreRef.current.clear();
+      mpClientRef.current?.sendMapChange(
+        targetMap,
+        snapped.x,
+        snapped.y,
+        playerFacingRef.current
+      );
 
       // Show RPG-style area arrival banner briefly
       if (arrivalTimerRef.current !== null) {
@@ -785,7 +877,384 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
       if (arrivalTimerRef.current !== null) {
         window.clearTimeout(arrivalTimerRef.current);
       }
+      if (dropResultTimerRef.current !== null) {
+        window.clearTimeout(dropResultTimerRef.current);
+      }
     };
+  }, []);
+
+  // Connect / disconnect Cloudflare Durable Object Realtime Multiplayer Room
+  useEffect(() => {
+    if (!multiplayerEnabled) {
+      mpClientRef.current?.stop('solo');
+      mpClientRef.current = null;
+      remoteStoreRef.current.clear();
+      setSelectedRemotePlayer(null);
+      setActiveDropEvent(null);
+      setMpSelfId(null);
+      setRoomCounts({ total: 1, publicTotal: 0, byMap: {} });
+      setRoomRoster([]);
+      setMpStatus('solo');
+      return;
+    }
+
+    const client = new MultiplayerClient({
+      invitationId: 'default',
+      channel: 'main',
+      getJoinPayload: () => ({
+        nickname: guestNicknameRef.current,
+        avatar: guestAvatarRef.current,
+        aura: equippedAuraRef.current === 'none' ? null : equippedAuraRef.current,
+        walkMode: walkModeRef.current,
+        mapId: currentMapRef.current,
+        x: posRef.current.x,
+        y: posRef.current.y,
+        facing: playerFacingRef.current,
+      }),
+      onStatusChange: (status) => {
+        setMpStatus(status);
+        if (status === 'offline' || status === 'solo') {
+          remoteStoreRef.current.clear();
+          setSelectedRemotePlayer(null);
+        }
+      },
+      onMessage: (msg) => {
+        const nowMs = performance.now();
+        switch (msg.type) {
+          case 'welcome': {
+            setMpSelfId(msg.selfId);
+            remoteStoreRef.current.setPlayers(msg.players || [], nowMs);
+            setRoomCounts(msg.roomCounts || { total: 1, publicTotal: 0, byMap: {} });
+            setRoomRoster(msg.roster || []);
+            setMpBlessingGauge(msg.blessingGauge || 0);
+            setMpBlessingMax(msg.maxGauge || 20);
+            setMpFeverUntil(msg.feverUntil || 0);
+            claimedDropIdsRef.current.clear();
+            setMyDropScore(0);
+            setActiveDropEvent(msg.activeDropEvent || null);
+            break;
+          }
+          case 'room_counts': {
+            setRoomCounts({
+              total: msg.total,
+              publicTotal: msg.publicTotal,
+              byMap: msg.byMap || {},
+            });
+            setRoomRoster(msg.roster || []);
+            break;
+          }
+          case 'map_players': {
+            if (msg.mapId === currentMapRef.current) {
+              remoteStoreRef.current.setPlayers(msg.players || [], nowMs);
+            }
+            break;
+          }
+          case 'player_join': {
+            if (
+              msg.player.id !== mpSelfIdRef.current &&
+              msg.player.mapId === currentMapRef.current
+            ) {
+              remoteStoreRef.current.upsertPlayer(msg.player, nowMs);
+            }
+            break;
+          }
+          case 'player_leave': {
+            remoteStoreRef.current.removePlayer(msg.id);
+            setSelectedRemotePlayer((prev) => (prev?.id === msg.id ? null : prev));
+            break;
+          }
+          case 'player_state': {
+            if (msg.id !== mpSelfIdRef.current) {
+              remoteStoreRef.current.applyMove(
+                msg.id,
+                msg.x,
+                msg.y,
+                msg.facing,
+                msg.moving,
+                nowMs
+              );
+            }
+            break;
+          }
+          case 'player_profile': {
+            if (msg.id !== mpSelfIdRef.current) {
+              remoteStoreRef.current.applyProfile(msg.id, {
+                nickname: msg.nickname,
+                avatar: msg.avatar,
+                aura: msg.aura,
+                walkMode: msg.walkMode,
+              });
+              setSelectedRemotePlayer((prev) =>
+                prev?.id === msg.id
+                  ? { id: msg.id, nickname: msg.nickname, avatar: msg.avatar }
+                  : prev
+              );
+            }
+            break;
+          }
+          case 'chat': {
+            if (msg.id === mpSelfIdRef.current) {
+              localChatBubbleRef.current = { text: msg.text, expiresAt: nowMs + 5200 };
+            } else if (msg.mapId === currentMapRef.current) {
+              remoteStoreRef.current.applyChat(msg.id, msg.text, nowMs);
+              soundEngine.playBlip(760);
+            }
+            break;
+          }
+          case 'react': {
+            if (msg.id !== mpSelfIdRef.current) {
+              remoteStoreRef.current.applyAction(
+                msg.id,
+                getActionForReactionEmoji(msg.emoji),
+                nowMs
+              );
+              spawnFloatingReaction(msg.emoji, true, { x: msg.x, y: msg.y });
+            }
+            break;
+          }
+          case 'interact': {
+            const actionKind =
+              msg.kind === 'highfive' ? 'jump' : msg.kind === 'flower' ? 'pose' : 'wave';
+            const interactEmoji =
+              msg.kind === 'highfive' ? '🙌' : msg.kind === 'flower' ? '💐' : '👋';
+            const interactVerb =
+              msg.kind === 'highfive'
+                ? '하이파이브를 나눴어요!'
+                : msg.kind === 'flower'
+                ? '꽃다발을 선물했어요!'
+                : '반갑게 인사했어요!';
+
+            if (msg.fromId === mpSelfIdRef.current || msg.targetId === mpSelfIdRef.current) {
+              triggerPlayerAction(actionKind);
+              soundEngine.playFanfare();
+              const partnerName =
+                msg.fromId === mpSelfIdRef.current ? msg.targetNickname : msg.fromNickname;
+              showToast(`${interactEmoji} ${partnerName}님과 ${interactVerb}`, 'success', 2600);
+            }
+            if (msg.fromId !== mpSelfIdRef.current) {
+              remoteStoreRef.current.applyAction(msg.fromId, actionKind, nowMs);
+              const fromP = remoteStoreRef.current.get(msg.fromId);
+              if (fromP) {
+                spawnFloatingReaction(interactEmoji, true, {
+                  x: fromP.renderX,
+                  y: fromP.renderY,
+                });
+              }
+            }
+            if (msg.targetId !== mpSelfIdRef.current) {
+              remoteStoreRef.current.applyAction(msg.targetId, actionKind, nowMs);
+              const targetP = remoteStoreRef.current.get(msg.targetId);
+              if (targetP) {
+                spawnFloatingReaction(interactEmoji, true, {
+                  x: targetP.renderX,
+                  y: targetP.renderY,
+                });
+              }
+            }
+            break;
+          }
+          case 'blessing_update': {
+            setMpBlessingGauge(msg.gauge);
+            setMpBlessingMax(msg.maxGauge || 20);
+            setMpFeverUntil(msg.feverUntil || 0);
+            if (msg.feverStarted) {
+              soundEngine.playFanfare();
+              triggerPlayerAction('cheer');
+              fireCelebrationConfetti({
+                particleCount: 65,
+                spread: 80,
+                origin: { y: 0.55 },
+                colors: ['#d97b84', '#d4af37', '#6b9071', '#fffdf9'],
+              });
+              showToast(
+                `🎉 ${msg.triggeredBy || '하객'}님의 축복으로 광장 피버 타임이 발동됐습니다!`,
+                'success',
+                3400
+              );
+            }
+            break;
+          }
+          case 'drop_spawn': {
+            claimedDropIdsRef.current.clear();
+            setMyDropScore(0);
+            setDropResultBanner(null);
+            setActiveDropEvent({
+              eventId: msg.eventId,
+              mapId: msg.mapId,
+              endsAt: msg.endsAt,
+              triggeredBy: msg.triggeredBy,
+              items: msg.items,
+            });
+            soundEngine.playFanfare();
+            const mapInfo = GARDEN_MAPS[msg.mapId];
+            showToast(
+              `💐 ${mapInfo.icon} ${mapInfo.tabLabel}에 부케·반지가 쏟아졌어요! 지금 주워보세요!`,
+              'success',
+              3200
+            );
+            break;
+          }
+          case 'drop_claimed': {
+            setActiveDropEvent((prev) => {
+              if (!prev || prev.eventId !== msg.eventId) return prev;
+              return {
+                ...prev,
+                items: prev.items.filter((it) => it.id !== msg.dropId),
+              };
+            });
+            if (msg.mapId === currentMapRef.current) {
+              spawnFloatingReaction(msg.emoji, true, { x: msg.x, y: msg.y });
+            }
+            if (msg.claimedById === mpSelfIdRef.current) {
+              setMyDropScore(msg.claimerScore);
+              soundEngine.playCoin();
+              triggerPlayerAction('jump');
+            } else {
+              remoteStoreRef.current.applyAction(msg.claimedById, 'jump', nowMs);
+            }
+            break;
+          }
+          case 'drop_end': {
+            setActiveDropEvent(null);
+            claimedDropIdsRef.current.clear();
+            setDropResultBanner({
+              mapId: msg.mapId,
+              rankings: msg.rankings || [],
+            });
+            if (dropResultTimerRef.current !== null) {
+              window.clearTimeout(dropResultTimerRef.current);
+            }
+            dropResultTimerRef.current = window.setTimeout(() => {
+              setDropResultBanner(null);
+              dropResultTimerRef.current = null;
+            }, 6500);
+            const top = msg.rankings?.[0];
+            if (top && top.id === mpSelfIdRef.current && top.score > 0) {
+              soundEngine.playFanfare();
+              if (onUnlockTitle) {
+                onUnlockTitle('⚡ 광장 부케 헌터');
+              }
+              fireCelebrationConfetti({
+                particleCount: 55,
+                spread: 75,
+                origin: { y: 0.52 },
+                colors: ['#d97b84', '#d4af37', '#fffdf9'],
+              });
+              showToast(
+                '🏆 광장 부케·반지 이벤트 1위! [⚡ 광장 부케 헌터] 칭호를 획득했습니다',
+                'success',
+                4000
+              );
+            }
+            break;
+          }
+          case 'error': {
+            if (msg.code === 'chat_cooldown') {
+              showToast('잠시 후 다시 메시지를 보내주세요 💬', 'info', 1600);
+            } else if (msg.code === 'too_far_to_interact') {
+              showToast('상대 하객에게 조금 더 가까이 다가가 보세요!', 'info', 1800);
+            } else if (msg.code === 'drop_event_cooldown') {
+              showToast(
+                `잠시 후(${msg.retryAfterSec || 10}초) 다시 이벤트를 열 수 있어요`,
+                'info',
+                1800
+              );
+            } else if (msg.code === 'drop_event_already_running') {
+              showToast('이미 광장 부케 이벤트가 진행 중이에요!', 'info', 1800);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      },
+    });
+
+    mpClientRef.current = client;
+    client.start();
+
+    return () => {
+      client.stop('offline');
+      if (mpClientRef.current === client) {
+        mpClientRef.current = null;
+      }
+      remoteStoreRef.current.clear();
+    };
+  }, [multiplayerEnabled, spawnFloatingReaction, triggerPlayerAction, onUnlockTitle]);
+
+  // Sync local profile changes (nickname, avatar, aura, walkMode) to live room
+  useEffect(() => {
+    mpClientRef.current?.sendProfile({
+      nickname: guestNickname,
+      avatar: guestAvatar,
+      aura: equippedAura === 'none' ? null : equippedAura,
+      walkMode,
+    });
+  }, [guestNickname, guestAvatar, equippedAura, walkMode]);
+
+  const handleSendChat = useCallback(
+    (text: string) => {
+      const clean = text.trim().slice(0, 40);
+      if (!clean) return;
+      soundEngine.playBlip(720);
+      triggerPlayerAction('wave');
+      localChatBubbleRef.current = {
+        text: clean,
+        expiresAt: performance.now() + 5200,
+      };
+      if (mpClientRef.current?.isConnected()) {
+        mpClientRef.current.sendChat(clean);
+      } else {
+        showToast(`💬 ${guestNicknameRef.current}: ${clean}`, 'info', 2200);
+      }
+    },
+    [triggerPlayerAction]
+  );
+
+  const handleInteractRemotePlayer = useCallback(
+    (targetId: string, kind: SocialInteractKind) => {
+      const target = remoteStoreRef.current.get(targetId);
+      if (!target) {
+        setSelectedRemotePlayer(null);
+        return;
+      }
+      const dist = Math.hypot(
+        posRef.current.x - target.renderX,
+        posRef.current.y - target.renderY
+      );
+      if (dist > 30) {
+        // Walk closer to the other player automatically
+        pathQueueRef.current = findWalkablePath(
+          posRef.current.x,
+          posRef.current.y,
+          target.renderX,
+          target.renderY,
+          currentMapRef.current
+        );
+        tapRippleRef.current = { x: target.renderX, y: target.renderY, life: 1.0 };
+        showToast(`${target.nickname}님에게 가까이 걸어가고 있어요!`, 'info', 1600);
+        return;
+      }
+      playerFacingRef.current = resolveFacingToward(
+        posRef.current.x,
+        posRef.current.y,
+        target.renderX,
+        target.renderY,
+        playerFacingRef.current
+      );
+      mpClientRef.current?.sendInteract(targetId, kind);
+      setSelectedRemotePlayer(null);
+    },
+    []
+  );
+
+  const handleStartDropEvent = useCallback(() => {
+    if (!mpClientRef.current?.isConnected()) {
+      showToast('실시간 광장에 연결된 상태에서만 이벤트를 열 수 있어요', 'info', 2000);
+      return;
+    }
+    soundEngine.playSelect();
+    mpClientRef.current.sendStartDropEvent();
   }, []);
 
   // Trigger a landmark's special interaction or open its linked invitation modal
@@ -1133,7 +1602,47 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
 
     const mapConfig = GARDEN_MAPS[currentMapRef.current];
 
-    // 1. Check if user tapped a Secret Prop on this map
+    // 0. Check if user tapped an active plaza drop item (walk straight to collect!)
+    const activeEvent = activeDropEventRef.current;
+    if (activeEvent && activeEvent.mapId === currentMapRef.current) {
+      const tappedDrop = activeEvent.items.find(
+        (d) => Math.hypot(clickX - d.x, clickY - d.y) < 9.5
+      );
+      if (tappedDrop) {
+        soundEngine.playBlip(780);
+        pathQueueRef.current = findWalkablePath(
+          posRef.current.x,
+          posRef.current.y,
+          tappedDrop.x,
+          tappedDrop.y,
+          currentMapRef.current
+        );
+        pendingLandmarkRef.current = null;
+        pendingPortalRef.current = null;
+        pendingSecretRef.current = null;
+        setActiveDialogueNpc(null);
+        setSelectedRemotePlayer(null);
+        tapRippleRef.current = { x: tappedDrop.x, y: tappedDrop.y, life: 1.0 };
+        return;
+      }
+    }
+
+    // 1. Check if user tapped a live remote multiplayer guest
+    let tappedRemote: { id: string; nickname: string; avatar: AvatarClassId } | null = null;
+    for (const rp of remoteStoreRef.current.values()) {
+      if (Math.hypot(clickX - rp.renderX, clickY - (rp.renderY - 4)) < 9.5) {
+        tappedRemote = { id: rp.id, nickname: rp.nickname, avatar: rp.avatar };
+        break;
+      }
+    }
+    if (tappedRemote) {
+      soundEngine.playSelect();
+      setActiveDialogueNpc(null);
+      setSelectedRemotePlayer(tappedRemote);
+      return;
+    }
+
+    // 1-B. Check if user tapped a Secret Prop on this map
     const tappedSecret = WORLD_SECRET_PROPS.find(
       (s) =>
         s.mapId === currentMapRef.current &&
@@ -1497,8 +2006,55 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
       ctx.restore();
     };
 
+    let lastFrameMs = performance.now();
+
+    const drawSpeechBubble = (
+      centerX: number,
+      anchorTopY: number,
+      text: string,
+      isSelf: boolean
+    ) => {
+      const trimmed = text.length > 26 ? `${text.slice(0, 25)}…` : text;
+      ctx.save();
+      ctx.font = 'bold 12px "Gowun Batang", sans-serif';
+      const tw = Math.min(240, ctx.measureText(trimmed).width + 18);
+      const bh = 24;
+      const bx = Math.max(8, Math.min(W - tw - 8, Math.round(centerX - tw / 2)));
+      const by = Math.max(8, Math.round(anchorTopY - bh - 10));
+
+      ctx.fillStyle = isSelf ? 'rgba(255, 248, 249, 0.96)' : 'rgba(255, 253, 249, 0.96)';
+      ctx.strokeStyle = isSelf ? '#d97b84' : '#6b9071';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, bh, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bubble pointer tail
+      const tailX = Math.max(bx + 12, Math.min(bx + tw - 12, Math.round(centerX)));
+      ctx.beginPath();
+      ctx.moveTo(tailX - 5, by + bh);
+      ctx.lineTo(tailX + 5, by + bh);
+      ctx.lineTo(tailX, by + bh + 6);
+      ctx.closePath();
+      ctx.fillStyle = isSelf ? 'rgba(255, 248, 249, 0.96)' : 'rgba(255, 253, 249, 0.96)';
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#3b2f2f';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(trimmed, bx + tw / 2, by + bh / 2 + 0.5, tw - 10);
+      ctx.restore();
+    };
+
     const render = () => {
       tick++;
+      const frameNowMs = performance.now();
+      const dtSec = Math.min(0.1, Math.max(0.001, (frameNowMs - lastFrameMs) / 1000));
+      lastFrameMs = frameNowMs;
+      remoteStoreRef.current.step(dtSec, frameNowMs);
+
       if (portalCooldownRef.current > 0) {
         portalCooldownRef.current--;
       }
@@ -1636,6 +2192,31 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
         if (trailRef.current.length > 28) trailRef.current.pop();
       } else {
         currentTileRef.current = worldToTile(posRef.current.x, posRef.current.y);
+      }
+
+      // Broadcast local player movement to live multiplayer room (throttled ~10Hz)
+      mpClientRef.current?.sendMove(
+        posRef.current.x,
+        posRef.current.y,
+        playerFacingRef.current,
+        isMoving
+      );
+
+      // Check proximity to active plaza drop items for instant server-authoritative collection
+      const liveDropEvent = activeDropEventRef.current;
+      if (
+        liveDropEvent &&
+        liveDropEvent.mapId === activeMapId &&
+        liveDropEvent.endsAt > Date.now()
+      ) {
+        for (const item of liveDropEvent.items) {
+          if (claimedDropIdsRef.current.has(item.id)) continue;
+          const dist = Math.hypot(posRef.current.x - item.x, posRef.current.y - item.y);
+          if (dist < 7.8) {
+            claimedDropIdsRef.current.add(item.id);
+            mpClientRef.current?.sendCollectDrop(item.id);
+          }
+        }
       }
 
       // Check proximity to Portals
@@ -1899,6 +2480,52 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
           closestSecret?.id === prop.id
         );
       });
+
+      // 4-B. Draw Active Multiplayer Bouquet & Ring Drop Items on Current Map
+      const renderDropEvent = activeDropEventRef.current;
+      if (
+        renderDropEvent &&
+        renderDropEvent.mapId === activeMapId &&
+        renderDropEvent.endsAt > Date.now()
+      ) {
+        renderDropEvent.items.forEach((drop, idx) => {
+          const dxPx = (drop.x / 100) * W;
+          const dyPx = (drop.y / 100) * H;
+          const bob = Math.sin(tick * 0.14 + idx * 1.3) * 5;
+          const pulse = 18 + Math.sin(tick * 0.18 + idx) * 3;
+          ctx.save();
+          ctx.fillStyle =
+            drop.kind === 'ring'
+              ? 'rgba(212, 175, 55, 0.28)'
+              : drop.kind === 'champagne'
+              ? 'rgba(244, 172, 183, 0.28)'
+              : 'rgba(217, 123, 132, 0.24)';
+          ctx.beginPath();
+          ctx.arc(dxPx, dyPx, pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = drop.kind === 'ring' ? '#d4af37' : '#d97b84';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(255, 253, 249, 0.96)';
+          ctx.beginPath();
+          ctx.arc(dxPx, dyPx - 8 + bob, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = drop.kind === 'ring' ? '#d4af37' : '#d97b84';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.font = 'bold 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(drop.emoji, dxPx, dyPx - 7 + bob);
+
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillStyle = drop.kind === 'ring' ? '#8a6220' : '#b85d67';
+          ctx.fillText(`+${drop.points}`, dxPx, dyPx + 14);
+          ctx.restore();
+        });
+      }
 
       // 5. Draw Landmarks & Portals (Show full text pill only when nearby or targeted)
       mapConfig.landmarks.forEach((lm) => {
@@ -2725,8 +3352,134 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
         });
       }
 
+      // 7-B. Render Live Multiplayer Remote Guests on Current Public Map (Y-Depth Sorted)
+      const speechBubbles: { x: number; topY: number; text: string; isSelf: boolean }[] = [];
+      for (const rp of remoteStoreRef.current.values()) {
+        const rfx = (rp.renderX / 100) * W;
+        const rfy = (rp.renderY / 100) * H;
+        const rpH = rp.walkMode === 'couple' ? CHIBI_H : rp.avatar === 'cat' ? 54 : 80;
+        const rpSheet =
+          rp.walkMode === 'couple'
+            ? assetsRef.current.sheets.groom
+            : assetsRef.current.sheets.guests[rp.avatar];
+        const rpFallback =
+          rp.walkMode === 'couple'
+            ? assetsRef.current.groom
+            : assetsRef.current.guests[rp.avatar] || assetsRef.current.guests.mage;
+        const rpWalkCol = getWalkFrameCol(rp.walkPhase, rp.isVisuallyMoving);
+
+        if (rp.chatText && frameNowMs <= rp.chatExpiresAt) {
+          speechBubbles.push({
+            x: rfx,
+            topY: rfy - rpH - 4,
+            text: rp.chatText,
+            isSelf: false,
+          });
+        }
+
+        depthList.push({
+          footY: rfy,
+          draw: () => {
+            if (rp.aura === 'lantern_aura') {
+              ctx.save();
+              ctx.strokeStyle = 'rgba(212, 175, 55, 0.72)';
+              ctx.lineWidth = 2.2;
+              ctx.setLineDash([7, 5]);
+              ctx.beginPath();
+              ctx.ellipse(rfx, rfy - 2, 34 + Math.sin(tick * 0.08) * 2.5, 14, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            ctx.fillStyle = 'rgba(47, 82, 54, 0.24)';
+            ctx.beginPath();
+            ctx.ellipse(rfx, rfy, 17, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const { drawTopY } = drawCharacterSprite(ctx, {
+              sheetImg: rpSheet,
+              fallbackImg: rpFallback,
+              footX: rfx,
+              footY: rfy,
+              targetH: rpH,
+              facing: rp.facing,
+              walkCol: rpWalkCol,
+              isMoving: rp.isVisuallyMoving,
+              action: rp.action,
+              nowMs,
+              tick,
+              phaseOffset: rp.renderX,
+            });
+
+            if (rp.aura === 'petal_aura') {
+              ctx.save();
+              ctx.font = 'bold 13px sans-serif';
+              ctx.textAlign = 'center';
+              for (let i = 0; i < 3; i++) {
+                const ang = tick * 0.06 + (i * Math.PI * 2) / 3;
+                ctx.fillText('🌸', rfx + Math.cos(ang) * 32, rfy - 38 + Math.sin(ang) * 15);
+              }
+              ctx.restore();
+            }
+
+            if (rp.aura === 'wedding_crown') {
+              ctx.save();
+              ctx.font = 'bold 14px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('👑', rfx, drawTopY - 4);
+              ctx.restore();
+            }
+
+            // Live Remote Guest Nameplate with Green LIVE Dot
+            const tagText = rp.nickname;
+            ctx.font = 'bold 12px "Gowun Batang", sans-serif';
+            const tw = Math.max(76, ctx.measureText(tagText).width + 24);
+            const ty = Math.min(H - 26, Math.round(rfy + 9));
+            ctx.fillStyle = 'rgba(237, 247, 239, 0.94)';
+            ctx.fillRect(Math.round(rfx - tw / 2), ty, tw, 19);
+            ctx.strokeStyle = '#6b9071';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(Math.round(rfx - tw / 2), ty, tw, 19);
+
+            // Green live dot
+            ctx.fillStyle = '#2fa84f';
+            ctx.beginPath();
+            ctx.arc(Math.round(rfx - tw / 2) + 9, ty + 9.5, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#263a2b';
+            ctx.textAlign = 'center';
+            ctx.fillText(tagText, rfx + 5, ty + 13.5);
+          },
+        });
+      }
+
+      if (localChatBubbleRef.current) {
+        if (frameNowMs <= localChatBubbleRef.current.expiresAt) {
+          const selfH =
+            walkModeRef.current === 'couple'
+              ? CHIBI_H + 10
+              : guestAvatarRef.current === 'cat'
+              ? 60
+              : 86;
+          speechBubbles.push({
+            x: playerFootX,
+            topY: playerFootY - selfH,
+            text: localChatBubbleRef.current.text,
+            isSelf: true,
+          });
+        } else {
+          localChatBubbleRef.current = null;
+        }
+      }
+
       depthList.sort((a, b) => a.footY - b.footY);
       depthList.forEach((actor) => actor.draw());
+
+      // 7-C. Draw Live Speech Bubbles above Remote & Local Players
+      speechBubbles.forEach((b) => {
+        drawSpeechBubble(b.x, b.topY, b.text, b.isSelf);
+      });
 
       // 8. Minimal floating 💬 badge above the currently speaking ambient NPC (links map sprite <-> bottom chatter bar)
       if (ambientNpcIdRef.current) {
@@ -2992,6 +3745,7 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
             const hasSecretLeft = WORLD_SECRET_PROPS.some(
               (s) => s.mapId === mapId && !discoveredSecrets[s.id]
             );
+            const liveMapCount = mapId === 'home' ? 0 : roomCounts.byMap[mapId] || 0;
             return (
               <button
                 key={mapId}
@@ -3014,6 +3768,17 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
               >
                 <span className="leading-none">{m.icon}</span>
                 <span>{m.tabLabel}</span>
+                {liveMapCount > 0 && (
+                  <span
+                    className={`px-1 rounded-full text-[9px] font-extrabold leading-tight ${
+                      isActive
+                        ? 'bg-[#2fa84f] text-white'
+                        : 'bg-[#edf7ef] text-[#2f5236] border border-[#6b9071]'
+                    }`}
+                  >
+                    {liveMapCount}
+                  </span>
+                )}
                 {hasSecretLeft && (
                   <span
                     aria-hidden="true"
@@ -3105,6 +3870,16 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <MultiplayerStatusPill
+              status={mpStatus}
+              counts={roomCounts}
+              currentMapId={currentMapId}
+              onClick={() => {
+                soundEngine.playSelect();
+                setShowRosterModal(true);
+              }}
+            />
+
             <button
               type="button"
               onClick={() => {
@@ -3129,6 +3904,30 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Cooperative Blessing Gauge & Active Bouquet Drop Event Strip */}
+        {!activeDialogueNpc && !activeStoryToast && (
+          <MultiplayerEventStrip
+            status={mpStatus}
+            currentMapId={currentMapId}
+            blessingGauge={mpBlessingGauge}
+            maxGauge={mpBlessingMax}
+            feverUntil={mpFeverUntil}
+            activeDropEvent={activeDropEvent}
+            myDropScore={myDropScore}
+            onJumpToEventMap={(mapId) => travelToMap(mapId)}
+            onStartDropEvent={handleStartDropEvent}
+          />
+        )}
+
+        {/* Drop Event Result Leaderboard Banner */}
+        {dropResultBanner && !activeDialogueNpc && (
+          <DropEventResultBanner
+            mapId={dropResultBanner.mapId}
+            rankings={dropResultBanner.rankings}
+            onClose={() => setDropResultBanner(null)}
+          />
+        )}
 
         {/* RPG Area Arrival Title Banner when traveling between maps */}
         {arrivalBanner && !activeDialogueNpc && !activeStoryToast && (
@@ -3178,7 +3977,7 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
           ))}
 
         {/* Clean Non-Overlapping 1-Line NPC Ambient Chatter Bar (Bottom of Canvas) */}
-        {ambientNpc && !activeDialogueNpc && (
+        {ambientNpc && !activeDialogueNpc && !selectedRemotePlayer && (
           <button
             type="button"
             onClick={() => openNpcDialogue(ambientNpc)}
@@ -3219,6 +4018,15 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
               닫기 ✕
             </button>
           </div>
+        )}
+
+        {/* Live Remote Guest Social Interaction Card (Wave / High-Five / Flower) */}
+        {selectedRemotePlayer && !activeDialogueNpc && (
+          <RemotePlayerActionCard
+            target={selectedRemotePlayer}
+            onInteract={handleInteractRemotePlayer}
+            onClose={() => setSelectedRemotePlayer(null)}
+          />
         )}
 
         {/* Interactive 3-Choice NPC / Groom / Bride / Pet Cat '모찌' Dialogue Overlay */}
@@ -3455,6 +4263,12 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
           </div>
         </div>
 
+        {/* Live Plaza Quick Speech Bubble Chat Bar */}
+        <QuickChatBar
+          disabled={!multiplayerEnabled}
+          onSendChat={handleSendChat}
+        />
+
         {/* Ultra-Slim 1-Line Recommended Course + Spot & Portal Quick-Jump Strip */}
         <div className="pt-1 border-t border-[#efe6d8] flex items-center gap-1 overflow-x-auto no-scrollbar">
           <button
@@ -3516,6 +4330,25 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
           })}
         </div>
       </div>
+
+      {/* Live Multiplayer Online Roster & Solo Mode Toggle Modal */}
+      {showRosterModal && (
+        <OnlineRosterModal
+          status={mpStatus}
+          enabled={multiplayerEnabled}
+          selfId={mpSelfId}
+          currentMapId={currentMapId}
+          counts={roomCounts}
+          roster={roomRoster}
+          onToggleEnabled={() => {
+            soundEngine.playSelect();
+            setMultiplayerEnabled((prev) => !prev);
+          }}
+          onJumpToMap={(mapId) => travelToMap(mapId)}
+          onStartDropEvent={handleStartDropEvent}
+          onClose={() => setShowRosterModal(false)}
+        />
+      )}
 
       {/* WORLD MAP, MISSION & SPOT QUICK-JUMP DRAWER MODAL */}
       {showWorldMapSheet && (

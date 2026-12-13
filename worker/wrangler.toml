@@ -11,3 +11,11 @@ binding = "DB"
 database_name = "pixel-wedding-quest-db"
 database_id = "58d12170-2def-438e-a62c-927153b185cb"
 migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "VILLAGE_ROOM"
+class_name = "WeddingVillageRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WeddingVillageRoom"]

@@ -1,5 +1,9 @@
+import { WeddingVillageRoom } from './villageRoom';
+export { WeddingVillageRoom };
+
 export interface Env {
   DB: D1Database;
+  VILLAGE_ROOM?: DurableObjectNamespace;
   ALLOWED_ORIGINS?: string;
   DEFAULT_INVITATION_ID?: string;
   ADMIN_SESSION_SECRET?: string;
@@ -519,10 +523,40 @@ export default {
             ok: true,
             service: 'pixel-wedding-quest-api',
             database: 'cloudflare-d1',
+            realtime: Boolean(env.VILLAGE_ROOM),
           },
           200,
           cors
         );
+      }
+
+      // 1-B. Realtime Multiplayer WebSocket & Room Stats (Cloudflare Durable Object)
+      if (url.pathname === '/api/realtime' || url.pathname === '/api/realtime/stats') {
+        if (!env.VILLAGE_ROOM) {
+          return jsonResponse({ error: 'realtime_not_configured' }, 503, cors);
+        }
+        const origin = request.headers.get('origin');
+        if (origin && !isOriginAllowed(origin, env)) {
+          return jsonResponse({ error: 'origin_not_allowed' }, 403, cors);
+        }
+        const rawChannel = (url.searchParams.get('channel') || 'main').trim();
+        const channel = /^[a-z0-9_-]{1,16}$/.test(rawChannel) ? rawChannel : 'main';
+        const roomKey = `${invitationId}:${channel}`;
+        const doId = env.VILLAGE_ROOM.idFromName(roomKey);
+        const stub = env.VILLAGE_ROOM.get(doId);
+
+        if (url.pathname === '/api/realtime/stats') {
+          const statsResp = await stub.fetch(request);
+          const statsBody = await statsResp.json().catch(() => ({ ok: false }));
+          return jsonResponse(statsBody, statsResp.status, cors);
+        }
+
+        // WebSocket upgrade handshake forwarded directly to Durable Object
+        const upgradeHeader = request.headers.get('Upgrade');
+        if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
+          return jsonResponse({ error: 'websocket_upgrade_required' }, 426, cors);
+        }
+        return stub.fetch(request);
       }
 
       // 2. GET /api/guestbook - List visible guestbook entries + summary + reaction counters
